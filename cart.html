@@ -1027,7 +1027,7 @@ function render(){
                 <div class="item-no">No.${String(index + 1).padStart(2, '0')}</div>
                 <div class="item-body">
                     <div class="item-top">
-                        <div class="item-name">${displayItemName(item.item)}</div>
+                        <div class="item-name">${item.productName ? String(item.productName).replace(/[<>&]/g, '') : displayItemName(item.item)}</div>
                         <div class="item-qty">${item.qty}개${item.count && item.count != 1 ? ` × ${item.count}건` : ''}</div>
                     </div>
                     ${detailLines ? `<div class="item-detail">${detailLines}</div>` : ''}
