@@ -464,6 +464,66 @@ window.downloadAllAsZip = async (boardId) => {
 
 // 관리자용: 해당 주문자의 시안 확인 페이지(index2)를 이름/전화번호 입력 없이 새창으로 바로 엽니다.
 // index2/app2.js가 이미 지원하는 autoId+key(secretId) 방식을 그대로 재사용합니다.
+// ---------------- 제품바로가기 (search.html 과 같은 규칙) ----------------
+//  0) 주문 items[].productUrl  1) items[].productId → /myjs/products/{id}
+//  2) 상품명으로 헤더 메뉴에서 추정  3) 못 찾으면 홈
+const PG_SITE = 'https://sowonnamoo.github.io';
+const PG_HEADER_URL = PG_SITE + '/myjs/includes/header';
+const PG_HOME_URL = PG_SITE + '/myjs/index.html';
+const PG_HOSTS = ['sowonnamoo.github.io'];
+let pgMenuCache = null;
+function pgExtractMenu(t) {
+  const mk = 'const menuData = [';
+  const si = t.indexOf(mk);
+  if (si === -1) return [];
+  let i = si + mk.length - 1, depth = 0;
+  for (; i < t.length; i++) {
+    if (t[i] === '[') depth++;
+    else if (t[i] === ']') { depth--; if (depth === 0) { i++; break; } }
+  }
+  try { return JSON.parse(t.slice(si + mk.length - 1, i)); } catch (e) { return []; }
+}
+async function pgLoadMenu() {
+  if (pgMenuCache) return pgMenuCache;
+  try { pgMenuCache = pgExtractMenu(await (await fetch(PG_HEADER_URL)).text()); }
+  catch (e) { pgMenuCache = []; }
+  return pgMenuCache;
+}
+function pgFlatten(items) {
+  let out = [];
+  (items || []).forEach(it => {
+    if (it.children && it.children.length) out = out.concat(pgFlatten(it.children));
+    else if (it.url && it.url !== '#') out.push({ leaf: it.name, url: it.url });
+  });
+  return out;
+}
+function pgSafeUrl(u) {
+  try {
+    if (!u) return '';
+    const x = new URL(u, location.href);
+    if (!/^https?:$/.test(x.protocol)) return '';
+    return (PG_HOSTS.includes(x.hostname) || x.hostname === location.hostname) ? x.href : '';
+  } catch (e) { return ''; }
+}
+async function pgResolveUrl(p) {
+  const saved = pgSafeUrl(p.productUrl);
+  if (saved) return saved;
+  if (p.productId) return `${PG_SITE}/myjs/products/${encodeURIComponent(p.productId)}`;
+  const name = String(p.itemName || '');
+  const cands = pgFlatten(await pgLoadMenu()).filter(f => f.leaf && name.includes(f.leaf));
+  if (!cands.length) return PG_HOME_URL;
+  cands.sort((a, b) => b.leaf.length - a.leaf.length);
+  const u = cands[0].url;
+  return u.startsWith('http') ? u : PG_SITE + u;
+}
+const productGoMap = {}; // key -> { productId, productUrl, itemName }
+let productGoSeq = 0;
+window.productGoClick = async (key) => {
+  const p = productGoMap[key];
+  if (!p) return;
+  window.open(await pgResolveUrl(p), '_blank');
+};
+
 window.viewSianDirect = async (boardId, author, phone) => {
   if (!phone) { alert('전화번호 정보가 없어 시안을 열 수 없습니다.'); return; }
   try {
@@ -1470,7 +1530,25 @@ async function buildOrderRows(items) {
     const sianBtn = col === 'boards'
       ? `<button onclick="viewSianDirect('${d.id}','${authorEsc}','${phoneEsc}')" style="margin-top:4px; padding:3px 8px; font-size:11px; background:#7c3aed; color:white; border:none; border-radius:4px; cursor:pointer; white-space:nowrap;">🖼️ 시안보기</button>`
       : '';
-    const authorCell = `<span class="author">${it.isJajoo ? '📦 재주문 ' : ''}${author}</span><br>${sianBtn}`;
+    // [추가] 주문한 상품 페이지 바로가기 (상품이 여러 개면 상품별로 버튼 표시, 같은 상품은 한 번만)
+    const goProducts = [];
+    (Array.isArray(data.items) ? data.items : []).forEach(itm => {
+      if (!itm) return;
+      const key = itm.productUrl || itm.productId || itm.item || '';
+      if (key && !goProducts.some(g => g.key === key)) {
+        goProducts.push({ key, productId: itm.productId || '', productUrl: itm.productUrl || '', itemName: itm.productName || itm.item || '' });
+      }
+    });
+    if (!goProducts.length && (data.productId || data.productName)) {
+      goProducts.push({ key: 'main', productId: data.productId || '', productUrl: data.productUrl || '', itemName: data.productName || '' });
+    }
+    const goBtns = goProducts.map((g, gi) => {
+      const gk = 'pg' + (++productGoSeq);
+      productGoMap[gk] = { productId: g.productId, productUrl: g.productUrl, itemName: g.itemName };
+      const label = goProducts.length > 1 ? `🔗 제품바로가기 ${gi + 1}` : '🔗 제품바로가기';
+      return `<button onclick="productGoClick('${gk}')" style="margin-top:4px; padding:3px 8px; font-size:11px; background:#0f766e; color:white; border:none; border-radius:4px; cursor:pointer; white-space:nowrap;">${label}</button>`;
+    }).join('<br>');
+    const authorCell = `<span class="author">${it.isJajoo ? '📦 재주문 ' : ''}${author}</span><br>${sianBtn}${goBtns ? '<br>' + goBtns : ''}`;
 
     // 원본 첨부파일(접수 시 boards.file1Url/file2Url) + 재첨부 파일(hanjool) 목록으로 다운로드/삭제 버튼 구성
     const cartFiles = (data.fromCart === true && Array.isArray(data.originalFiles)) ? data.originalFiles.filter(f => f && f.url) : [];
