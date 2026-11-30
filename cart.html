@@ -1060,17 +1060,25 @@ function render(){
     const shippingResult = (typeof calculateShippingFee === 'function')
         ? calculateShippingFee(mappedForShipping, addressForShipping)
         : { totalFee: 0, breakdown: [], cashOnDelivery: false };
-    const shippingFee = shippingResult.totalFee;
+    // [추가] 주소(또는 상세주소)에 제주/울릉이 들어가면 무조건 착불 처리하고 배송비는 결제금액에 넣지 않는다.
+    // (shipping.js의 판정과 상관없이 이 파일에서 한 번 더 확실히 막음)
+    const islandMatch = addressForShipping.match(/제주|울릉/);
+    const isIslandAddress = !!islandMatch;
+    const isCOD = isIslandAddress || !!shippingResult.cashOnDelivery;
+    window.__shippingCOD = isCOD;           // 주문 저장 시 착불 여부 기록용
+    window.__lastIslandState = isIslandAddress;
+    const shippingFee = isCOD ? 0 : shippingResult.totalFee;
     total = subtotal + shippingFee;
 
     const totalPriceEl = document.getElementById("total-price");
     const totalLabel = `<span style="color:var(--blue);">총 결제금액</span>`;
     if(cart.length === 0){
         totalPriceEl.innerHTML = `<div>${totalLabel} : 0원</div>`;
-    } else if(shippingResult.cashOnDelivery){
+    } else if(isCOD){
         totalPriceEl.innerHTML = `
             <div>${totalLabel} : ${total.toLocaleString()}원</div>
-            <div style="font-size:11px;font-weight:500;color:var(--ink-soft);margin-top:4px;">배송비 착불·도서산간 — 상품 도착 시 별도 결제</div>`;
+            <div style="font-size:11px;font-weight:500;color:var(--ink-soft);margin-top:4px;">배송비 착불·도서산간 — 상품 도착 시 별도 결제</div>
+            ${isIslandAddress ? `<div style="font-size:12px;font-weight:700;color:#d92d20;margin-top:6px;line-height:1.5;">주소에 '${islandMatch[0]}'가 들어가서 착불배송으로 변경되었습니다.<br>${islandMatch[0]}도(섬)가 아닌 경우 '${islandMatch[0]}' 글자를 주소에서 수정해주세요.</div>` : ''}`;
     } else if(shippingFee > 0){
         totalPriceEl.innerHTML = `
             <div>${totalLabel} : ${total.toLocaleString()}원</div>
@@ -1079,6 +1087,12 @@ function render(){
         totalPriceEl.innerHTML = `<div>${totalLabel} : ${total.toLocaleString()}원</div>`;
     }
 }
+
+// [추가] 상세주소를 직접 입력/수정할 때(예: "제주" 타이핑)도 착불 여부가 바뀌면 배송비 표시를 다시 계산
+document.getElementById('detailAddress').addEventListener('input', function(){
+    const nowIsland = /제주|울릉/.test((document.getElementById('address')?.value || '') + ' ' + this.value);
+    if(nowIsland !== window.__lastIslandState) render();
+});
 
 window.deleteItem = async function(index){
     cart.splice(index,1);
@@ -1154,7 +1168,7 @@ function saveOrder(type, paymentId){
     const name = document.getElementById("name").value.trim();
     const phone = document.getElementById("phone").value.trim();
     const address = document.getElementById("address").value.trim() + " " + document.getElementById("detailAddress").value.trim();
-    const orderData = { orderId: paymentId, name, phone, address, total, items: cart, payment: type, createdAt: new Date().toISOString() };
+    const orderData = { orderId: paymentId, name, phone, address, total, shippingCOD: window.__shippingCOD === true, items: cart, payment: type, createdAt: new Date().toISOString() };
     localStorage.setItem("latestOrder", JSON.stringify(orderData));
     return orderData;
 }
