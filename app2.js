@@ -714,7 +714,7 @@ const FILE_REPLACE_WARNING =
     "반복된 파일교체는 작업지연을 유발합니다. 기다리시는 손님께 폐가 되는 일 방지 차원상 " +
     "수정량이 많은 경우 후순위로 접수되니 차례, 양해 부탁드립니다. " +
     "파일수정시 통상 1일 1회 혹은 다음날 시안 등록됩니다. " +
-    "파일을 올리시는 경우 신중히 최종확정된 파일로 접수 바랍니다.";
+    "파일1개이상은 압축해서 올려주세요.";
 
 document.getElementById("file-replace-btn").addEventListener("click", () => {
     if (!currentViewId) return alert("게시글을 먼저 선택해주세요.");
