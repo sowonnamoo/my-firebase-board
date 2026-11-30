@@ -1229,11 +1229,6 @@
 
             const sianBtn = hasBujajae(it) ? '' : `<button type="button" data-act="sian" data-url="${esc(primary)}" data-fb="${esc(fallback)}" class="bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">시안보기</button>`;
 
-            // 구매했던 상품 페이지로 바로가기 (productId가 없는 예전 주문은 상품명으로 상품 페이지를 추정)
-            const goKey = `pg_${productGoSeq++}`;
-            productGoRegistry[goKey] = { productId: it.productId || '', itemName: it.item || '', productUrl: it.productUrl || '' };
-            const productGoBtn = `<button type="button" data-act="product-go" data-key="${goKey}" class="bg-black text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">제품바로가기</button>`;
-
             // 시안(jpg)/원본(svg) 다운로드 버튼 — 이 상품에 업로드된 파일 기준
             const itemFiles = (Array.isArray(it.originalImageUrls) ? it.originalImageUrls : [])
                 .map(f => (typeof f === 'string') ? { url: f, label: '' } : { url: f && f.url, label: (f && f.filename) || '' });
@@ -1252,7 +1247,7 @@
             <div class="text-xs bg-white border border-slate-200 rounded-lg px-3 py-2.5 mt-1.5">
                 <div class="font-medium text-slate-800">${esc(it.item || '상품')} · ${esc(qtyLabel)} · ${priceNumber.toLocaleString()}원</div>
                 ${detailBits ? `<div class="text-slate-500 mt-1">${esc(detailBits)}</div>` : ''}
-                <div class="flex items-center gap-2 mt-2 flex-wrap">${sianBtn}${productGoBtn}</div>
+                ${sianBtn ? `<div class="flex items-center gap-2 mt-2 flex-wrap">${sianBtn}</div>` : ''}
                 ${dlButtons}
             </div>`;
         }).join('');
@@ -1512,7 +1507,6 @@
                 break;
             }
             case 'sian': window.viewSianImage(ds.url, ds.fb); break;
-            case 'product-go': window.productGoClick(ds.key); break;
             case 'download': window.downloadAttached(ds.url); break;
             case 'dl-orig': window.downloadOriginal(ds.key, el); break;
             case 'dl-paid': window.openPaidDownload(ds.key); break;
