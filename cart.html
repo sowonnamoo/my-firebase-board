@@ -1057,13 +1057,13 @@ function render(){
         weight: it.weight,
         options: it.options
     }));
+    const isIslandAddress = /제주특별자치도|울릉군/.test(addressForShipping);
+    // 제주특별자치도/울릉군이 아닌데 '제주','울릉' 글자만 들어간 주소(아파트명 등)가 shipping.js에서 착불로 오판되지 않게 그 글자를 빼고 전달
+    const addressForCalc = isIslandAddress ? addressForShipping : addressForShipping.replace(/제주|울릉/g, '');
     const shippingResult = (typeof calculateShippingFee === 'function')
-        ? calculateShippingFee(mappedForShipping, addressForShipping)
+        ? calculateShippingFee(mappedForShipping, addressForCalc)
         : { totalFee: 0, breakdown: [], cashOnDelivery: false };
-    // [추가] 주소(또는 상세주소)에 제주/울릉이 들어가면 무조건 착불 처리하고 배송비는 결제금액에 넣지 않는다.
-    // (shipping.js의 판정과 상관없이 이 파일에서 한 번 더 확실히 막음)
-    const islandMatch = addressForShipping.match(/제주|울릉/);
-    const isIslandAddress = !!islandMatch;
+    // [추가] 주소(또는 상세주소)에 '제주특별자치도' 또는 '울릉군'이 있으면 착불 처리하고 배송비는 결제금액에 넣지 않는다.
     const isCOD = isIslandAddress || !!shippingResult.cashOnDelivery;
     window.__shippingCOD = isCOD;           // 주문 저장 시 착불 여부 기록용
     window.__lastIslandState = isIslandAddress;
@@ -1077,8 +1077,7 @@ function render(){
     } else if(isCOD){
         totalPriceEl.innerHTML = `
             <div>${totalLabel} : ${total.toLocaleString()}원</div>
-            <div style="font-size:11px;font-weight:500;color:var(--ink-soft);margin-top:4px;">배송비 착불·도서산간 — 상품 도착 시 별도 결제</div>
-            ${isIslandAddress ? `<div style="font-size:12px;font-weight:700;color:#d92d20;margin-top:6px;line-height:1.5;">주소에 '${islandMatch[0]}'가 들어가서 착불배송으로 변경되었습니다.<br>${islandMatch[0]}도(섬)가 아닌 경우 '${islandMatch[0]}' 글자를 주소에서 수정해주세요.</div>` : ''}`;
+            <div style="font-size:11px;font-weight:500;color:var(--ink-soft);margin-top:4px;">배송비 착불·도서산간 — 상품 도착 시 별도 결제</div>`;
     } else if(shippingFee > 0){
         totalPriceEl.innerHTML = `
             <div>${totalLabel} : ${total.toLocaleString()}원</div>
@@ -1090,7 +1089,7 @@ function render(){
 
 // [추가] 상세주소를 직접 입력/수정할 때(예: "제주" 타이핑)도 착불 여부가 바뀌면 배송비 표시를 다시 계산
 document.getElementById('detailAddress').addEventListener('input', function(){
-    const nowIsland = /제주|울릉/.test((document.getElementById('address')?.value || '') + ' ' + this.value);
+    const nowIsland = /제주특별자치도|울릉군/.test((document.getElementById('address')?.value || '') + ' ' + this.value);
     if(nowIsland !== window.__lastIslandState) render();
 });
 
