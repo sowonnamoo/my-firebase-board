@@ -1019,7 +1019,7 @@ function render(){
                 item.paper ? `용지: ${item.paper}` : '',
                 item.ink ? `편집: ${item.ink}` : '',
                 item.finishings ? `후가공: ${item.finishings}` : '',
-                item.weight ? `무게: 약 ${item.weight}kg` : ''
+                Number(item.weight) > 0 ? `무게: 약 ${item.weight}kg` : '' /* 무게가 0이면 숨김 */
             ].filter(Boolean).join('<br/>');
 
             list.innerHTML += `
