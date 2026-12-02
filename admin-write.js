@@ -291,7 +291,7 @@ document.getElementById("a-submit-btn").addEventListener("click", async () => {
                 alert(`예약은 최대 ${MAX_SCHEDULED}건까지 가능합니다. 기존 예약이 등록된 후 다시 시도해주세요.`);
                 return;
             }
-            const scheduledDate = new Date(Date.now() + delayHours * 60 * 60 * 1000);
+            const scheduledDate = new Date(Date.now() + delayHours * 45 * 60 * 1000); // 1단위 = 45분
             await setDoc(doc(scheduledCollection), {
                 title, author, message, password, classification,
                 scheduledAt: Timestamp.fromDate(scheduledDate),
@@ -300,7 +300,8 @@ document.getElementById("a-submit-btn").addEventListener("click", async () => {
                 createdByAdminUid: currentAdminUser.uid,
                 createdByAdminEmail: currentAdminUser.email || ""
             });
-            showResult(`⏰ ${delayHours}시간 뒤(${scheduledDate.getMonth() + 1}월 ${scheduledDate.getDate()}일 ${String(scheduledDate.getHours()).padStart(2, "0")}:${String(scheduledDate.getMinutes()).padStart(2, "0")})에 자동 등록됩니다. 작성자: <b>${escapeHtml(author)}</b> / 비밀번호: <b>${password}</b>`);
+            const delayLabel = document.getElementById("a-delay").selectedOptions[0].text;
+            showResult(`⏰ ${delayLabel}(${scheduledDate.getMonth() + 1}월 ${scheduledDate.getDate()}일 ${String(scheduledDate.getHours()).padStart(2, "0")}:${String(scheduledDate.getMinutes()).padStart(2, "0")})에 자동 등록됩니다. 작성자: <b>${escapeHtml(author)}</b> / 비밀번호: <b>${password}</b>`);
             clearListCache(SCHEDULE_CACHE_KEY);
             refreshScheduleList();
         }
