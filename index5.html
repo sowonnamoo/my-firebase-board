@@ -678,6 +678,10 @@ ${
    ${d.trackingUrl ? '출고완료/운송장보기' : '운송장'}
 </a>
 
+<a href="javascript:void(0)"
+   onclick="openPopup('https://sowonnamoo.github.io/myboard/qanda')"
+   class="border px-2 py-1 text-xs hover:bg-gray-100">질문답변</a>
+
 ${
     (d.status === '대기' || d.status === '모바일') 
     ? `<button onclick="deleteOrder('${d.id}', ${d.isJajoo})" 
