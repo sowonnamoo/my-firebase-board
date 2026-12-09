@@ -1238,6 +1238,13 @@ function validateOrderForm10() {
     // 결제금액 확인
     const priceDigits = document.getElementById('price').value.replace(/[^0-9]/g, '');
     if (!priceDigits || parseInt(priceDigits, 10) <= 0) { alert("결제금액을 입력해주세요."); return false; }
+    // [구입 제품URL 주소] 선택 입력 - 입력했다면 http(s):// 주소여야 함
+    const wishUrlEl = document.getElementById('product-url');
+    const wishUrlVal = wishUrlEl ? wishUrlEl.value.trim() : '';
+    if (wishUrlVal && !/^https?:\/\/\S+$/i.test(wishUrlVal)) {
+        alert("구입 제품URL 주소는 http:// 또는 https:// 로 시작하는 주소로 입력해주세요.");
+        return false;
+    }
     return true;
 }
 
@@ -1270,6 +1277,8 @@ async function submitOrder10Inner(method, refundAccount) {
     const f1 = document.getElementById("file-1").files[0];
     const f2 = document.getElementById("file-2").files[0];
     const priceDigits = document.getElementById('price').value.replace(/[^0-9]/g, '');
+
+    const wishProductUrl = document.getElementById('product-url').value.trim();
 
     // ===== [변경] 결제를 먼저 진행하고, 결제가 최종 완료된 경우에만 주문을 저장합니다 =====
     // 예전 방식: "파일업로드 + 주문 저장(상태: 대기)을 먼저 끝내고 → 그 다음에 결제창 오픈"
@@ -1393,6 +1402,7 @@ async function submitOrder10Inner(method, refundAccount) {
         address: addressVal,
         message: messageVal,
         uid: currentUser.uid,
+        ...(wishProductUrl ? { wishProductUrl: wishProductUrl } : {}), // [index10] 구입 제품URL 주소
         ...(refundAccount ? { refundAccount: refundAccount } : {}) // [index10] 무통장구입 시 환불계좌
     });
 
@@ -1402,6 +1412,7 @@ async function submitOrder10Inner(method, refundAccount) {
         address: addressVal,
         message: messageVal,
         uid: currentUser.uid,
+        ...(wishProductUrl ? { wishProductUrl: wishProductUrl } : {}), // [index10] 구입 제품URL 주소
         ...(refundAccount ? { refundAccount: refundAccount } : {}) // [index10] 무통장구입 시 환불계좌
     });
 
