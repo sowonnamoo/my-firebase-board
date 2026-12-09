@@ -222,27 +222,11 @@ function applyFileAcceptRestriction(allowedExts) {
 // 단, 간편구입(isSimpleMode)으로 들어온 경우엔 "양면" 여부와 상관없이 항상 켜고,
 // 라벨도 "뒷면첨부"가 아니라 "파일첨부2"로 표시합니다.
 function applyFileTwoAvailability(enabled, isSimpleMode) {
+    // [index10] 파일첨부2는 상품/양면 여부와 상관없이 항상 켜져 있고, 라벨도 고정입니다. (선택사항)
     const file2 = document.getElementById('file-2');
     const wrap = document.getElementById('file-2-wrap');
-    if (!file2) return;
-
-    if (isSimpleMode) {
-        enabled = true;
-    }
-
-    file2.disabled = !enabled;
-    if (!enabled) {
-        file2.value = ''; // 비활성화 시 혹시 선택되어 있던 파일은 비워줍니다.
-    }
-
-    if (wrap) {
-        wrap.classList.toggle('hidden', !enabled); // 흐리게 대신 아예 숨김 처리
-
-        const label = wrap.querySelector('span');
-        if (label) {
-            label.textContent = isSimpleMode ? '파일첨부2' : '뒷면첨부';
-        }
-    }
+    if (file2) file2.disabled = false;
+    if (wrap) wrap.classList.remove('hidden');
 }
 
 // file-1 / file-2에서 파일을 고를 때, 허용된 확장자가 아니면 선택을 취소합니다.
