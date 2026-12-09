@@ -7,6 +7,10 @@
     <title>주문작성 게시판 (PC 전용)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="style.css">
+    <style>
+        /* 주문취소 건: 하단 버튼 중 질문답변만 남김 */
+        .canceled-row > :not(.qanda-link) { display: none !important; }
+    </style>
 </head>
 <body class="bg-white" oncontextmenu="return false" onselectstart="return false" ondragstart="return false">
 
@@ -547,6 +551,8 @@ filteredData.sort((a, b) => {
             `;
 
 const isPending = d.status === '대기';
+// 주문취소 처리된 건(상태에 '취소'가 들어간 경우): 하단 버튼들을 모두 숨김
+const isCanceled = String(d.status || '').includes('취소');
 const isBankTransfer = d.status === '무통장';
 const isCardPay = d.status === '카드결제';
 // '모바일': 모바일에서 계좌이체를 눌러 결제 없이 접수된, 입금 확인 전 상태 (대기와 거의 동일하되 세금계산서만 열어둠)
@@ -659,7 +665,7 @@ ${
        </div>` 
     : ''
 }
-            <div class="mt-4 flex gap-2 flex-wrap">
+            <div class="mt-4 flex gap-2 flex-wrap${isCanceled ? ' canceled-row' : ''}">
                 <a href="javascript:void(0)"
                    onclick="${(isPending || isMobilePending) ? '' : "openPopup('https://sowonnamoo.github.io/myboard/print2.html?" + params + "')"}"
                    class="border px-2 py-1 text-xs ${!(isPending || isMobilePending) ? 'hover:bg-gray-100' : 'bg-gray-100 text-gray-400 pointer-events-none'}">거래명세서</a>
@@ -697,7 +703,7 @@ ${
 
 <a href="javascript:void(0)"
    onclick="openPopup('https://sowonnamoo.github.io/myboard/qanda')"
-   class="border px-2 py-1 text-xs hover:bg-gray-100">질문답변</a>
+   class="qanda-link border px-2 py-1 text-xs hover:bg-gray-100">질문답변</a>
 
 ${
     (d.status === '대기' || d.status === '모바일') 

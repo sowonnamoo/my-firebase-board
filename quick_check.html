@@ -99,6 +99,17 @@
   .qa-btn-danger { background:#dc2626; }
   .qa-ip { padding:1px 8px; font-size:11px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; font-family:monospace; font-weight:normal; }
   .qa-ip-none { color:#cbd5e1; }
+  /* ---------- 주문취소건 보기 ---------- */
+  #cc-modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); align-items:center; justify-content:center; z-index:1000; padding:12px; }
+  #cc-modal-box { background:#fff; border-radius:12px; width:100%; max-width:520px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 10px 30px rgba(0,0,0,.3); }
+  .cc-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 16px; border-bottom:1px solid #e2e8f0; }
+  .cc-head b { font-size:15px; color:#0f172a; }
+  #cc-list { overflow:auto; padding:8px 16px 16px; }
+  .cc-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; }
+  .cc-info { min-width:0; font-size:14px; color:#0f172a; }
+  .cc-info span { color:#475569; margin-left:8px; font-size:13px; }
+  .cc-row button { flex-shrink:0; padding:6px 14px; font-size:12px; background:#0891b2; }
+  .cc-empty { text-align:center; color:#64748b; font-size:13px; padding:28px 8px; }
 </style>
 </head>
 <body>
@@ -132,6 +143,20 @@
       <button onclick="bulkFixErrorOrders()" style="background:#0891b2;">🔁 접수에러→대기 일괄전환</button>
       <button onclick="downloadSettlementExcel()" style="background:#16a34a;">📊 정산내역</button>
     </div>
+  </div>
+
+  <div style="margin-top:20px; text-align:center;">
+    <button onclick="openCanceledModal()" style="background:#1e293b;">🚫 주문취소건</button>
+  </div>
+</div>
+
+<div id="cc-modal-overlay">
+  <div id="cc-modal-box" role="dialog" aria-modal="true">
+    <div class="cc-head">
+      <b>🚫 최근 주문취소건 (5건)</b>
+      <button type="button" class="qa-close" onclick="closeCanceledModal()">닫기</button>
+    </div>
+    <div id="cc-list"></div>
   </div>
 </div>
 
@@ -903,6 +928,100 @@ window.bulkFixErrorOrders = async () => {
     loadRecentOrders();
   } catch (e) {
     alert("일괄 전환 실패: " + e.message);
+  }
+};
+
+// ============= 주문취소건 보기 / 복구 =============
+// status == '주문취소' + createdAt 내림차순 + limit(5) 쿼리라 복합색인(status, createdAt)이 한 번 필요합니다.
+// (처음 열 때 오류 메시지에 색인 생성 링크가 나오니 눌러서 만들면 됩니다.) 읽는 문서는 컬렉션당 최대 5건뿐입니다.
+// 이름·연락처만 표시하며, 연락처는 화면에 표시되는 5건에 한해서만 추가 조회합니다.
+const CC_PAGE_SIZE = 5;
+let ccItems = [];   // [{ col, doc }] 최신순
+let ccShown = 0;
+
+window.openCanceledModal = async () => {
+  const overlay = document.getElementById('cc-modal-overlay');
+  const list = document.getElementById('cc-list');
+  overlay.style.display = 'flex';
+  list.innerHTML = '<div class="cc-empty">불러오는 중...</div>';
+  try {
+    const [bSnap, jSnap] = await Promise.all([
+      getDocs(query(collection(db, 'boards'), where('status', '==', '주문취소'), orderBy('createdAt', 'desc'), limit(CC_PAGE_SIZE))),
+      getDocs(query(collection(db, 'jjjj'), where('status', '==', '주문취소'), orderBy('createdAt', 'desc'), limit(CC_PAGE_SIZE)))
+    ]);
+    // 두 컬렉션의 최근 5건씩(최대 10건)만 읽고, 합쳐서 최신 5건만 사용합니다.
+    ccItems = [
+      ...bSnap.docs.map(d => ({ col: 'boards', doc: d })),
+      ...jSnap.docs.map(d => ({ col: 'jjjj', doc: d }))
+    ].sort((a, b) => (toDateAny(b.doc.data().createdAt) || new Date(0)) - (toDateAny(a.doc.data().createdAt) || new Date(0)))
+     .slice(0, CC_PAGE_SIZE);
+    ccShown = 0;
+    list.innerHTML = '';
+    if (ccItems.length === 0) {
+      list.innerHTML = '<div class="cc-empty">주문취소 처리된 건이 없습니다.</div>';
+      return;
+    }
+    await showMoreCanceled();
+  } catch (e) {
+    list.innerHTML = '<div class="cc-empty">조회 실패: ' + qaEsc(e.message) + '</div>';
+  }
+};
+
+window.closeCanceledModal = () => {
+  document.getElementById('cc-modal-overlay').style.display = 'none';
+};
+
+// 연락처: boards/jjjj 문서의 phone → (일반주문) adminOrders → private 서브컬렉션 순으로 찾습니다.
+async function resolveCanceledPhone(it) {
+  const data = it.doc.data();
+  if (data.phone) return data.phone;
+  try {
+    if (it.col === 'boards') {
+      const snap = await getDoc(doc(db, 'adminOrders', it.doc.id));
+      if (snap.exists() && snap.data().phone) return snap.data().phone;
+    }
+    const priv = await getDocs(collection(db, it.col, it.doc.id, 'private'));
+    for (const d of priv.docs) { if (d.data().phone) return d.data().phone; }
+  } catch (e) { /* 조회 실패 시 아래에서 '-' 표시 */ }
+  return '-';
+}
+
+window.showMoreCanceled = async () => {
+  const list = document.getElementById('cc-list');
+  const oldMore = document.getElementById('cc-more-wrap');
+  if (oldMore) oldMore.remove();
+
+  const batch = ccItems.slice(ccShown, ccShown + CC_PAGE_SIZE);
+  const phones = await Promise.all(batch.map(resolveCanceledPhone));
+  batch.forEach((it, i) => {
+    const name = it.doc.data().author || '-';
+    list.insertAdjacentHTML('beforeend',
+      `<div class="cc-row" id="cc-row-${qaEsc(it.doc.id)}">
+        <div class="cc-info"><b>${qaEsc(name)}</b><span>${qaEsc(phones[i])}</span></div>
+        <button type="button" onclick="restoreCanceledOrder('${qaEsc(it.doc.id)}')">복구</button>
+      </div>`);
+  });
+  ccShown += batch.length;
+};
+
+// 복구: 상태를 '접수에러'로 되돌려 메인 목록에 다시 나오게 합니다. (updateStatus('접수에러')와 동일하게 sian도 '에러'로 설정)
+window.restoreCanceledOrder = async (id) => {
+  const it = ccItems.find(x => x.doc.id === id);
+  if (!it) return;
+  if (!confirm(`'${it.doc.data().author || '-'}' 주문을 접수에러 상태로 복구하시겠습니까?`)) return;
+  try {
+    await updateDoc(doc(db, it.col, id), { status: '접수에러', sian: '에러' });
+    ccItems = ccItems.filter(x => x.doc.id !== id);
+    ccShown = Math.max(0, ccShown - 1);
+    const row = document.getElementById('cc-row-' + id);
+    if (row) row.remove();
+    if (!document.querySelector('#cc-list .cc-row')) {
+      document.getElementById('cc-list').innerHTML = '<div class="cc-empty">주문취소 처리된 건이 없습니다.</div>';
+    }
+    alert('접수에러 상태로 복구되었습니다.');
+    loadRecentOrders();
+  } catch (e) {
+    alert('복구 실패: ' + e.message);
   }
 };
 
