@@ -1600,10 +1600,19 @@ async function buildOrderRows(items) {
         }
       });
     } else if (data.file1Url) {
-      attachHtml += `<div class="file-row">📎 <a href="#" data-url="${data.file1Url}" onclick="downloadAttached(this.dataset.url); return false;">첨부파일1 다운로드</a> <button class="small-btn" onclick="deleteAttachedFile('${d.id}',1)">삭제</button></div>`;
+      attachHtml += `<div class="file-row">📎 <a href="#" data-url="${data.file1Url}" onclick="downloadAttached(this.dataset.url); return false;">${data.reuploadedAt ? '🔁 재접수파일' : '첨부파일1'} 다운로드</a> <button class="small-btn" onclick="deleteAttachedFile('${d.id}',1)">삭제</button></div>`;
     }
     if (!cartFiles.length && data.file2Url) {
       attachHtml += `<div class="file-row">📎 <a href="#" data-url="${data.file2Url}" onclick="downloadAttached(this.dataset.url); return false;">첨부파일2 다운로드</a> <button class="small-btn" onclick="deleteAttachedFile('${d.id}',2)">삭제</button></div>`;
+    }
+    // [재접수 파일] 접수에러 후 고객이 index5에서 다시 올린 파일(boards.file1Url)을 받는 버튼.
+    // 장바구니 주문은 위에서 originalFiles만 보여주므로, 거기에 없는 새 파일일 때만 따로 버튼을 만듭니다.
+    if (cartFiles.length && data.reuploadedAt) {
+      const cartUrlSet = new Set(cartFiles.map(f => f.url));
+      const ru = data.file1Url;
+      if (ru && !cartUrlSet.has(ru) && !deletedUrls.includes(ru)) {
+        attachHtml += `<div class="file-row"><button type="button" class="small-btn" style="background:#2563eb;" data-url="${escapeHtml(ru)}" onclick="downloadAttached(this.dataset.url); return false;">🔁 재접수파일</button></div>`;
+      }
     }
     compositeList.forEach((c, ci) => {
       const label = '시안보여주기파일' + (compositeList.length > 1 ? (ci + 1) : '');
