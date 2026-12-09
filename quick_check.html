@@ -1654,6 +1654,16 @@ async function buildOrderRows(items) {
     const existingMemo = (typeof rawPriv.productionMemo === 'string') ? rawPriv.productionMemo : '';
     const memoCell = `<div class="memo-box"><textarea id="memo-${d.id}" maxlength="${PRODUCTION_MEMO_MAX}" placeholder="제작상황 (고객 조회화면에 표시)">${escapeHtml(existingMemo)}</textarea><div><button onclick="saveProductionMemo('${d.id}')">저장</button><span id="memo-msg-${d.id}" class="memo-saved"></span></div></div>`;
 
+    // [환불계좌] 무통장구입 시 고객이 입력한 경우에만 배송지 칸 아래에 표시합니다.
+    // (adminOrders → boards/private 순으로 조회, 미입력이면 은행명/계좌번호/예금주 표시 자체를 만들지 않음)
+    const refundSrc = (!adminPriv._err && adminPriv.refundAccount) || rawPriv.refundAccount || {};
+    const rfBank = String(refundSrc.bank || '').trim();
+    const rfAccount = String(refundSrc.account || '').trim();
+    const rfHolder = String(refundSrc.holder || '').trim();
+    const refundHtml = (rfBank || rfAccount || rfHolder)
+      ? `<div style="margin-top:4px;"><button type="button" onclick="const b=this.nextElementSibling; b.style.display = (b.style.display === 'none') ? 'block' : 'none';" style="padding:1px 6px; font-size:11px; background:#fff; color:#dc2626; font-weight:700; border:1px solid #fca5a5; border-radius:3px; cursor:pointer;">환불계좌</button><div style="display:none; margin-top:4px; padding:4px 6px; border:1px solid #fecaca; background:#fef2f2; border-radius:4px; font-size:12px; line-height:1.5;">${escapeHtml(rfBank)} ${escapeHtml(rfAccount)}<br>예금주 ${escapeHtml(rfHolder)}</div></div>`
+      : '';
+
     reviewMap[d.id] = reviewSnaps[idx].docs.map(x => ({ id: x.id, ...x.data() }));
     reviewMap[d.id].orderLabel = author;
     const reviewCell = reviewBtnHtml(d.id);
@@ -1669,7 +1679,7 @@ async function buildOrderRows(items) {
       <td>${date}</td>
       <td>${authorCell}</td>
       <td>${phone}</td>
-      <td>${address}</td>
+      <td>${address}${refundHtml}</td>
       <td>${trackingCell}</td>
       <td>${cardCell}</td>
       <td>${cashCell}</td>
