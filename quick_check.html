@@ -998,7 +998,10 @@ window.showMoreCanceled = async () => {
     list.insertAdjacentHTML('beforeend',
       `<div class="cc-row" id="cc-row-${qaEsc(it.doc.id)}">
         <div class="cc-info"><b>${qaEsc(name)}</b><span>${qaEsc(phones[i])}</span></div>
-        <button type="button" onclick="restoreCanceledOrder('${qaEsc(it.doc.id)}')">복구</button>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button type="button" onclick="restoreCanceledOrder('${qaEsc(it.doc.id)}')">복구</button>
+          <button type="button" onclick="deleteCanceledOrder('${qaEsc(it.doc.id)}')" style="background:#b91c1c;">완전삭제</button>
+        </div>
       </div>`);
   });
   ccShown += batch.length;
@@ -1022,6 +1025,36 @@ window.restoreCanceledOrder = async (id) => {
     loadRecentOrders();
   } catch (e) {
     alert('복구 실패: ' + e.message);
+  }
+};
+
+// 완전삭제: 기존 "주문삭제"(deleteSelectedOrder)와 같은 방식으로 Firestore에서 주문 문서와 딸린 문서를 지웁니다. 복구 불가.
+window.deleteCanceledOrder = async (id) => {
+  const it = ccItems.find(x => x.doc.id === id);
+  if (!it) return;
+  if (!confirm(`'${it.doc.data().author || '-'}' 주문을 완전히 삭제하시겠습니까?\n삭제한 주문은 복구할 수 없습니다.`)) return;
+  try {
+    const col = it.col;
+    const privSnap = await getDocs(collection(db, col, id, 'private'));
+    await Promise.all(privSnap.docs.map(d => deleteDoc(d.ref)));
+    if (col === 'boards') {
+      const hanSnap = await getDocs(collection(db, col, id, 'hanjool')).catch(() => ({ docs: [] }));
+      await Promise.all(hanSnap.docs.map(d => deleteDoc(d.ref)));
+    }
+    await deleteDoc(doc(db, 'adminOrders', id)).catch(() => {});
+    await deleteDoc(doc(db, 'cardjun1', id)).catch(() => {});
+    await deleteDoc(doc(db, 'cashReceipt1', id)).catch(() => {});
+    await deleteDoc(doc(db, col, id));
+    ccItems = ccItems.filter(x => x.doc.id !== id);
+    ccShown = Math.max(0, ccShown - 1);
+    const row = document.getElementById('cc-row-' + id);
+    if (row) row.remove();
+    if (!document.querySelector('#cc-list .cc-row')) {
+      document.getElementById('cc-list').innerHTML = '<div class="cc-empty">주문취소 처리된 건이 없습니다.</div>';
+    }
+    alert('완전히 삭제되었습니다.');
+  } catch (e) {
+    alert('삭제 실패: ' + e.message);
   }
 };
 
